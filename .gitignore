@@ -1,0 +1,12 @@
+# Служебные и личные данные программы
+data/
+__pycache__/
+*.pyc
+*.pid
+
+# Файлы, создаваемые ОС и редакторами
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

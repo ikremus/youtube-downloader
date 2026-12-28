@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Загрузчик</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --glow: #ffe1e1;
+    --panel: #ffffff;
+    --panel-2: #f8f9fb;
+    --text: #15171c;
+    --muted: #69707d;
+    --border: #e3e6ec;
+    --bar: #e8ebf0;
+    --accent: #e0353b;
+    --accent-2: #ff7b54;
+    --accent-soft: rgba(224, 53, 59, .11);
+    --ok: #2b8a3e;
+    --ok-soft: rgba(43, 138, 62, .13);
+    --warn: #b45309;
+    --warn-soft: rgba(180, 83, 9, .13);
+    --info: #1971c2;
+    --info-soft: rgba(25, 113, 194, .12);
+    --proc: #7c3aed;
+    --proc-soft: rgba(124, 58, 237, .12);
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 30px rgba(16, 24, 40, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --glow: #3a1416;
+      --panel: #171a20;
+      --panel-2: #1d2129;
+      --text: #e9ecf1;
+      --muted: #9aa3b2;
+      --border: #2a2f39;
+      --bar: #272c36;
+      --accent: #ff5c5c;
+      --accent-2: #ff8a5c;
+      --accent-soft: rgba(255, 92, 92, .15);
+      --ok: #51cf66;
+      --ok-soft: rgba(81, 207, 102, .15);
+      --warn: #fcc419;
+      --warn-soft: rgba(252, 196, 25, .14);
+      --info: #4dabf7;
+      --info-soft: rgba(77, 171, 247, .15);
+      --proc: #b197fc;
+      --proc-soft: rgba(177, 151, 252, .15);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 30px rgba(0, 0, 0, .25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background-color: var(--bg);
+    background-image: radial-gradient(1100px 480px at 50% -160px, var(--glow), transparent 70%);
+    background-repeat: no-repeat;
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 26px 16px 70px; }
+
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 13px; flex: none;
+    background: linear-gradient(135deg, #ff4d4d, #c9184a);
+    display: grid; place-items: center; color: #fff;
+    box-shadow: 0 8px 20px rgba(214, 31, 44, .32);
+  }
+  h1 { font-size: 21px; margin: 0; letter-spacing: -.02em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .offline {
+    margin-left: auto; display: none; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 600; color: var(--accent);
+    background: var(--accent-soft); padding: 6px 11px; border-radius: 999px;
+  }
+  .offline.show { display: inline-flex; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; letter-spacing: -.01em; }
+
+  textarea {
+    width: 100%; min-height: 118px; resize: vertical; display: block;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    border-radius: 12px; padding: 12px 14px;
+    font: 13.5px/1.55 ui-monospace, Consolas, "Courier New", monospace;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea::placeholder { color: var(--muted); opacity: .8; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field.grow { flex: 1 1 240px; min-width: 200px; }
+  .field > label, .field > span.lbl {
+    font-size: 11px; color: var(--muted); font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+  select {
+    appearance: none; -webkit-appearance: none;
+    background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2369707d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+    border: 1px solid var(--border); color: var(--text); border-radius: 10px;
+    padding: 9px 32px 9px 12px; font: 500 13.5px/1.2 inherit; cursor: pointer;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; padding-bottom: 9px; user-select: none; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  .btn {
+    border: 1px solid transparent; border-radius: 10px; padding: 10px 17px;
+    font: 600 13.5px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: 0;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: background .15s, border-color .15s, filter .15s, transform .05s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: default; transform: none; }
+  .btn-primary {
+    background: linear-gradient(135deg, #ff4d4d, #d61f2c); color: #fff;
+    box-shadow: 0 6px 16px rgba(214, 31, 44, .26);
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+  .btn-ghost:hover:not(:disabled) { background: var(--panel-2); }
+  .btn-danger { background: transparent; border-color: transparent; color: var(--accent); }
+  .btn-danger:hover:not(:disabled) { background: var(--accent-soft); }
+  .btn.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; min-height: 17px; }
+  .hint.ok { color: var(--ok); font-weight: 600; }
+  .hint.err { color: var(--accent); font-weight: 600; }
+
+  .queue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .queue-head h2 { margin: 0; }
+  .queue-tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  .queue-tools .btn.sm.active { display: inline-flex; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .chip {
+    font-size: 12px; color: var(--muted); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px 11px; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip b { color: var(--text); font-size: 12.5px; }
+  .chip.ok b { color: var(--ok); }
+  .chip.run b { color: var(--info); }
+  .chip.warn b { color: var(--warn); }
+  .chip.err b { color: var(--accent); }
+
+  .folder-row { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 6px; flex-wrap: wrap; }
+  .folder-path { font-family: ui-monospace, Consolas, monospace; color: var(--text); font-size: 12px; word-break: break-all; }
+
+  .banner {
+    display: none; align-items: flex-start; gap: 9px;
+    background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
+    border-radius: 12px; padding: 10px 13px; font-size: 13px; line-height: 1.45;
+    margin-top: 12px;
+  }
+  .banner.show { display: flex; }
+  .banner svg { flex: none; margin-top: 1px; color: var(--warn); }
+
+  .empty {
+    border: 1.5px dashed var(--border); border-radius: 14px; padding: 34px 16px;
+    text-align: center; color: var(--muted); font-size: 13.5px; margin-top: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .empty svg { opacity: .45; }
+  .empty[hidden] { display: none; }
+
+  #list { margin-top: 4px; }
+  .job {
+    border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px 14px;
+    background: var(--panel-2); margin-top: 10px;
+  }
+  .job-head { display: flex; align-items: flex-start; gap: 10px; }
+  .job-title {
+    font-size: 14.5px; font-weight: 650; line-height: 1.35; letter-spacing: -.01em;
+    overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;
+    min-width: 0;
+  }
+  .badge {
+    font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    white-space: nowrap; flex: none; margin-left: auto;
+  }
+  .badge-queued { background: var(--panel); color: var(--muted); border: 1px solid var(--border); }
+  .badge-downloading { background: var(--info-soft); color: var(--info); }
+  .badge-processing { background: var(--proc-soft); color: var(--proc); }
+  .badge-done { background: var(--ok-soft); color: var(--ok); }
+  .badge-error { background: var(--accent-soft); color: var(--accent); }
+  .badge-paused, .badge-interrupted { background: var(--warn-soft); color: var(--warn); }
+
+  .job-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .job-url {
+    font-size: 11.5px; color: var(--muted); opacity: .85; margin-top: 1px;
+    font-family: ui-monospace, Consolas, monospace;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .bar { height: 8px; background: var(--bar); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .bar-fill {
+    height: 100%; width: 0%; border-radius: 999px; transition: width .45s ease;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+  .st-downloading .bar-fill { position: relative; }
+  .st-downloading .bar-fill::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 8px, transparent 8px 16px);
+    background-size: 22.6px 100%;
+    animation: stripes .8s linear infinite;
+  }
+  @keyframes stripes { from { background-position: 0 0; } to { background-position: 22.6px 0; } }
+  .st-processing .bar-fill { background: linear-gradient(90deg, var(--proc), #a78bfa); }
+  .st-done .bar-fill { background: linear-gradient(90deg, #2f9e44, #69db7c); }
+  .st-paused .bar-fill, .st-interrupted .bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .st-error .bar-fill { background: linear-gradient(90deg, #b91c1c, #ef6b6b); }
+  .st-queued .bar-fill { background: var(--muted); opacity: .4; }
+
+  .job-meta { font-size: 12.5px; color: var(--muted); margin-top: 7px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  .job-meta b { color: var(--text); font-weight: 650; }
+  .job-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; word-break: break-word; }
+  .job-note:empty { display: none; }
+  .job-note.info { color: var(--proc); font-weight: 600; }
+  .job-note.error { color: var(--accent); }
+  .job-note.file { color: var(--ok); font-weight: 600; word-break: break-all; }
+  .job-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .job-actions:empty { display: none; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 14px);
+    background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600;
+    padding: 10px 16px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    max-width: calc(100vw - 32px); text-align: center; z-index: 10;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 560px) {
+    .wrap { padding: 18px 12px 60px; }
+    .card { padding: 14px; border-radius: 14px; }
+    .queue-tools { margin-left: 0; width: 100%; }
+    .queue-tools .btn { flex: 1; }
+    h1 { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 3v11m0 0l-4.2-4.2M12 14l4.2-4.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 16.5v1.2A2.3 2.3 0 006.3 20h11.4a2.3 2.3 0 002.3-2.3v-1.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1>YouTube Загрузчик</h1>
+      <div class="subtitle">Видео и музыка с YouTube — несколько ссылок сразу</div>
+    </div>
+    <div class="offline" id="offline">Нет связи с программой</div>
+  </header>
+
+  <section class="card">
+    <h2>Новая загрузка</h2>
+    <textarea id="urls" spellcheck="false"
+      placeholder="Вставьте ссылки на видео — можно сразу много, по одной в строке:&#10;https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/watch?v=..."></textarea>
+    <div class="controls">
+      <div class="field grow">
+        <label for="mode">Что скачать</label>
+        <select id="mode">
+          <option value="1">Видео — лучшее качество (до 4K)</option>
+          <option value="2">Видео — 1080p</option>
+          <option value="3">Видео — 720p</option>
+          <option value="4">Видео — 480p</option>
+          <option value="5">Видео — 360p</option>
+          <option value="6">Только звук — MP3 320 kbps</option>
+          <option value="7">Только звук — MP3 192 kbps</option>
+          <option value="8">Только звук — M4A (оригинал, без перекодирования)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="parallel">Одновременно</label>
+        <select id="parallel">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+          <option value="10">10</option>
+        </select>
+      </div>
+      <label class="check" title="Если в ссылке есть плейлист — скачать все его видео">
+        <input type="checkbox" id="playlist"> Плейлист целиком
+      </label>
+      <button class="btn btn-primary" id="addBtn" type="button">Скачать</button>
+    </div>
+    <div class="hint" id="hint">Ctrl+Enter — быстро добавить ссылки в очередь.</div>
+  </section>
+
+  <section class="card">
+    <div class="queue-head">
+      <h2>Очередь</h2>
+      <div class="queue-tools">
+        <button class="btn sm btn-primary" id="resumeAllBtn" data-action="resume_all" hidden>Продолжить все</button>
+        <button class="btn sm btn-ghost" id="pauseAllBtn" data-action="pause_all" hidden>Остановить все</button>
+        <button class="btn sm btn-ghost" id="clearDoneBtn" data-action="clear_finished" hidden>Очистить готовые</button>
+      </div>
+    </div>
+    <div class="chips" aria-live="polite">
+      <span class="chip">Всего <b id="c-total">0</b></span>
+      <span class="chip ok">Готово <b id="c-done">0</b></span>
+      <span class="chip run">Скачивается <b id="c-active">0</b></span>
+      <span class="chip">В очереди <b id="c-queue">0</b></span>
+      <span class="chip warn" id="chip-resumable" hidden>Пауза / прервано <b id="c-resumable">0</b></span>
+      <span class="chip err" id="chip-error" hidden>Ошибки <b id="c-error">0</b></span>
+    </div>
+    <div class="folder-row">
+      <span>Файлы сохраняются в:</span>
+      <span class="folder-path" id="outDir">…</span>
+      <button class="btn sm btn-ghost" type="button" data-action="open_folder">Открыть папку</button>
+    </div>
+
+    <div class="banner" id="banner">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 7.5v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>Некоторые загрузки не завершены. Нажмите <b>«Продолжить все»</b> — они докачаются с места остановки, заново ничего скачивать не нужно.</div>
+    </div>
+
+    <div class="empty" id="empty">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3v11m0 0l-4.2-4.2M12 14l4.2-4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 16.5v1.2A2.3 2.3 0 006.3 20h11.4a2.3 2.3 0 002.3-2.3v-1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <div>Очередь пуста — вставьте ссылки выше и нажмите «Скачать»</div>
+    </div>
+
+    <div id="list"></div>
+  </section>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+const STATUS = {
+  queued:      { label: "В очереди",  cls: "queued" },
+  downloading: { label: "Скачивается", cls: "downloading" },
+  processing:  { label: "Обработка",  cls: "processing" },
+  paused:      { label: "Пауза",      cls: "paused" },
+  interrupted: { label: "Прервано",   cls: "interrupted" },
+  done:        { label: "Готово",     cls: "done" },
+  error:       { label: "Ошибка",     cls: "error" },
+};
+
+const ACTIONS = {
+  queued:      [["pause", "Пауза", "btn-ghost"]],
+  downloading: [["pause", "Пауза", "btn-ghost"]],
+  processing:  [["pause", "Пауза", "btn-ghost"]],
+  paused:      [["resume", "Продолжить", "btn-primary"], ["restart", "Заново", "btn-ghost"]],
+  interrupted: [["resume", "Продолжить", "btn-primary"], ["restart", "Заново", "btn-ghost"]],
+  error:       [["resume", "Повторить", "btn-primary"], ["restart", "Заново", "btn-ghost"]],
+  done:        [],
+};
+
+const $ = (id) => document.getElementById(id);
+const ta = $("urls"), modeSel = $("mode"), parallelSel = $("parallel"), playlistChk = $("playlist");
+const hintEl = $("hint"), listEl = $("list"), emptyEl = $("empty"), bannerEl = $("banner");
+const cards = new Map();
+let parallelInit = false;
+let refreshing = false;
+let hintTimer = 0;
+
+/* ---------- форматирование ---------- */
+
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1) return "0 Б";
+  const units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+  let i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
+  const v = n / Math.pow(1024, i);
+  const txt = i === 0 ? String(Math.round(v)) : v.toFixed(v >= 100 ? 0 : 1).replace(".", ",");
+  return txt + " " + units[i];
+}
+function fmtSpeed(n) { n = Number(n) || 0; return n > 0 ? fmtBytes(n) + "/с" : ""; }
+function fmtEta(sec) {
+  sec = Math.round(Number(sec));
+  if (!isFinite(sec) || sec < 0) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const p = (x) => String(x).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+function baseName(path) {
+  if (!path) return "";
+  const parts = String(path).split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+/* ---------- уведомления ---------- */
+
+function toast(msg, isError) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.style.background = isError ? "var(--accent)" : "";
+  el.style.color = isError ? "#fff" : "";
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 3200);
+}
+function showHint(msg, kind) {
+  hintEl.textContent = msg;
+  hintEl.className = "hint" + (kind ? " " + kind : "");
+  clearTimeout(hintTimer);
+  if (kind) hintTimer = setTimeout(() => { hintEl.textContent = "Ctrl+Enter — быстро добавить ссылки в очередь."; hintEl.className = "hint"; }, 5000);
+}
+
+/* ---------- отрисовка ---------- */
+
+function buildCard() {
+  const el = document.createElement("article");
+  el.className = "job st-queued";
+  el.innerHTML = `
+    <div class="job-head">
+      <div class="job-title"></div>
+      <span class="badge"></span>
+    </div>
+    <div class="job-sub"></div>
+    <div class="job-url"></div>
+    <div class="bar"><div class="bar-fill"></div></div>
+    <div class="job-meta"></div>
+    <div class="job-note"></div>
+    <div class="job-actions"></div>
+  `;
+  return el;
+}
+
+function renderActions(card, job) {
+  if (card.dataset.actionsStatus === job.status) return;
+  card.dataset.actionsStatus = job.status;
+  const box = card.querySelector(".job-actions");
+  box.innerHTML = "";
+  const addBtn = (action, label, cls) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn sm " + cls;
+    b.dataset.action = action;
+    b.dataset.id = job.id;
+    b.textContent = label;
+    box.appendChild(b);
+  };
+  for (const [action, label, cls] of (ACTIONS[job.status] || [])) addBtn(action, label, cls);
+  if (job.status !== "done") addBtn("remove", "Удалить", "btn-danger");
+}
+
+function updateCard(card, job) {
+  const cfg = STATUS[job.status] || STATUS.queued;
+  card.className = "job st-" + job.status;
+  card.dataset.status = job.status;
+
+  const titleEl = card.querySelector(".job-title");
+  const title = job.title || job.url;
+  setText(titleEl, title);
+  titleEl.title = job.url;
+
+  const badge = card.querySelector(".badge");
+  badge.className = "badge badge-" + job.status;
+  setText(badge, cfg.label);
+
+  const subParts = [];
+  if (job.mode_label) subParts.push(job.mode_label);
+  if (job.duration) subParts.push("длительность " + job.duration);
+  setText(card.querySelector(".job-sub"), subParts.join(" · "));
+
+  const urlEl = card.querySelector(".job-url");
+  urlEl.textContent = job.title ? job.url : "";
+  urlEl.style.display = job.title ? "" : "none";
+
+  const pct = job.status === "done" ? 100 : Math.max(0, Math.min(100, Number(job.progress) || 0));
+  card.querySelector(".bar-fill").style.width = pct.toFixed(1) + "%";
+
+  const meta = card.querySelector(".job-meta");
+  const note = card.querySelector(".job-note");
+  let metaHtml = "";
+  let noteText = "";
+  let noteCls = "";
+
+  if (job.status === "downloading") {
+    const bits = [`<b>${Math.round(pct)}%</b>`];
+    if (job.total > 0) bits.push(`${fmtBytes(job.downloaded)} из ${fmtBytes(job.total)}`);
+    else if (job.downloaded > 0) bits.push(fmtBytes(job.downloaded));
+    if (job.speed > 0) bits.push(fmtSpeed(job.speed));
+    if (job.eta != null) bits.push("осталось " + fmtEta(job.eta));
+    metaHtml = bits.join(" · ");
+    noteText = job.message || "";
+    if (noteText) noteCls = "info";
+  } else if (job.status === "processing") {
+    metaHtml = `<b>${Math.round(pct)}%</b>` + (job.total > 0 ? ` · ${fmtBytes(job.downloaded)} из ${fmtBytes(job.total)}` : "");
+    noteText = job.message || "Обработка…";
+    noteCls = "info";
+  } else if (job.status === "queued") {
+    metaHtml = "Ожидает очереди — начнётся автоматически";
+    if (job.message) { noteText = job.message; noteCls = "info"; }
+  } else if (job.status === "paused" || job.status === "interrupted") {
+    let s = `Остановлено на <b>${Math.round(pct)}%</b>`;
+    if (job.downloaded > 0) s += ` · ${fmtBytes(job.downloaded)}` + (job.total > 0 ? ` из ${fmtBytes(job.total)}` : "");
+    metaHtml = s;
+    noteText = "Нажмите «Продолжить» — скачивание пойдёт с места остановки.";
+  } else if (job.status === "done") {
+    metaHtml = "<b>100%</b> · сохранено";
+    const files = (job.files && job.files.length) ? job.files : (job.filename ? [job.filename] : []);
+    if (files.length) {
+      noteText = baseName(files[0]) + (files.length > 1 ? ` и ещё ${files.length - 1}` : "");
+      noteText = "Файл: " + noteText;
+      noteCls = "file";
+    } else {
+      noteText = "Готово";
+      noteCls = "file";
+    }
+  } else if (job.status === "error") {
+    metaHtml = `Остановлено на <b>${Math.round(pct)}%</b>`;
+    noteText = job.error || "Произошла ошибка при скачивании";
+    noteCls = "error";
+  }
+
+  if (meta.innerHTML !== metaHtml) meta.innerHTML = metaHtml;
+  if (note.textContent !== noteText) note.textContent = noteText;
+  note.className = "job-note" + (noteCls ? " " + noteCls : "");
+  note.title = noteText;
+
+  renderActions(card, job);
+}
+
+function renderJobs(jobs) {
+  const seen = new Set();
+  jobs.forEach((job, index) => {
+    seen.add(job.id);
+    let card = cards.get(job.id);
+    if (!card) {
+      card = buildCard();
+      cards.set(job.id, card);
+    }
+    updateCard(card, job);
+    const at = listEl.children[index];
+    if (at !== card) listEl.insertBefore(card, at || null);
+  });
+  for (const [id, card] of [...cards]) {
+    if (!seen.has(id)) { card.remove(); cards.delete(id); }
+  }
+  emptyEl.hidden = jobs.length > 0;
+}
+
+function applyState(s) {
+  $("offline").classList.remove("show");
+  if (!parallelInit) {
+    parallelSel.value = String(s.parallel || 10);
+    parallelInit = true;
+  }
+  const c = s.counts || {};
+  setText($("c-total"), String(c.total || 0));
+  setText($("c-done"), String(c.done || 0));
+  setText($("c-active"), String(c.active || 0));
+  setText($("c-queue"), String(c.queued || 0));
+  setText($("c-resumable"), String(c.resumable || 0));
+  setText($("c-error"), String(c.error || 0));
+  $("chip-resumable").hidden = !c.resumable;
+  $("chip-error").hidden = !c.error;
+  setText($("outDir"), s.out_dir || "");
+
+  $("resumeAllBtn").hidden = !c.resumable;
+  $("pauseAllBtn").hidden = !((c.active || 0) + (c.queued || 0));
+  $("clearDoneBtn").hidden = !c.done;
+  bannerEl.classList.toggle("show", !!c.resumable);
+
+  renderJobs(s.jobs || []);
+
+  const active = c.active || 0;
+  document.title = (active > 0 ? `(${c.done || 0}/${c.total || 0}) ` : "") + "YouTube Загрузчик";
+}
+
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (res.ok) applyState(await res.json());
+  } catch (err) {
+    $("offline").classList.add("show");
+  } finally {
+    refreshing = false;
+  }
+}
+
+/* ---------- действия ---------- */
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data };
+}
+
+async function submitAdd() {
+  const urls = ta.value.trim();
+  if (!urls) {
+    showHint("Вставьте хотя бы одну ссылку на YouTube.", "err");
+    ta.focus();
+    return;
+  }
+  const btn = $("addBtn");
+  btn.disabled = true;
+  try {
+    const { ok, data } = await postJson("/api/add", {
+      urls,
+      mode: modeSel.value,
+      playlist: playlistChk.checked,
+    });
+    if (!ok) {
+      showHint(data.error || "Не удалось добавить ссылки.", "err");
+      return;
+    }
+    ta.value = "";
+    const parts = [`Добавлено в очередь: ${data.added}`];
+    if (data.duplicates) parts.push(`уже в очереди: ${data.duplicates}`);
+    showHint(parts.join(" · "), "ok");
+    await refresh();
+  } catch (err) {
+    showHint("Нет связи с программой. Проверьте, что окно консоли не закрыто.", "err");
+    $("offline").classList.add("show");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("addBtn").addEventListener("click", submitAdd);
+ta.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    submitAdd();
+  }
+});
+
+parallelSel.addEventListener("change", async () => {
+  try {
+    const { ok, data } = await postJson("/api/set_parallel", { value: Number(parallelSel.value) });
+    if (ok) applyState(data);
+  } catch (err) { /* следующий опрос покажет состояние */ }
+});
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const id = btn.dataset.id || "";
+
+  if (action === "remove" && id) {
+    const st = btn.closest(".job")?.dataset.status;
+    if (st !== "done" && st !== "error") {
+      if (!confirm("Удалить задачу? Недокачанные данные будут потеряны.")) return;
+    }
+  }
+  if (action === "restart" && id) {
+    if (!confirm("Начать загрузку заново? Текущий прогресс этой задачи будет сброшен.")) return;
+  }
+  btn.disabled = true;
+  try {
+    const { ok, data } = await postJson("/api/" + action, { id });
+    if (action === "open_folder") {
+      if (!ok) toast(data.error || "Не удалось открыть папку", true);
+    } else if (ok && data && data.jobs) {
+      applyState(data);
+    } else {
+      await refresh();
+    }
+  } catch (err) {
+    toast("Нет связи с программой", true);
+    $("offline").classList.add("show");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+refresh();
+setInterval(refresh, 600);
+</script>
+</body>
+</html>
