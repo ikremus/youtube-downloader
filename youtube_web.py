@@ -53,6 +53,10 @@ META_MARK = "##META##"
 FILE_MARK = "##FILE##"
 POST_MARK = "##POST##"
 
+# Windows: дочерние процессы (yt-dlp, ffmpeg, taskkill) не должны открывать
+# свои окна консоли, иначе при запуске через pythonw они будут мелькать.
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 PROGRESS_TEMPLATE = (
     "download:"
     + PROG_MARK
@@ -458,6 +462,7 @@ class Manager:
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     timeout=10,
+                    creationflags=CREATE_NO_WINDOW,
                 )
             else:
                 proc.terminate()
@@ -543,6 +548,7 @@ class Manager:
                 errors="replace",
                 bufsize=1,
                 env=env,
+                creationflags=CREATE_NO_WINDOW,
             )
         except OSError as exc:
             self._on_exit(job_id, run_id, 1, f"Не удалось запустить yt-dlp: {exc}")
@@ -872,6 +878,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": str(exc)}, 500)
                 return
             self._json({"ok": True})
+        elif path == "/api/shutdown":
+            # Кнопка «Завершить работу» в интерфейсе. Менеджер корректно
+            # приостановит активные загрузки и сохранит очередь.
+            self._json({"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
         else:
             self._send(404, b"not found", "text/plain")
 
@@ -903,6 +914,39 @@ def _bind_server() -> tuple[Server | None, int, bool]:
     return None, DEFAULT_PORT, False
 
 
+def _gui_message(text: str, title: str = "YouTube Downloader") -> None:
+    """Показывает окно с сообщением об ошибке (когда консоли нет — запуск через pythonw)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # MB_ICONERROR
+    except Exception:
+        pass
+
+
+def _fatal(message: str) -> int:
+    """Сообщает об ошибке запуска: в консоль/лог и, если консоли нет, отдельным окном."""
+    try:
+        print(message)
+    except Exception:
+        pass
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        (DATA_DIR / "startup-error.log").write_text(
+            time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + message + "\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+    # pythonw.exe не имеет консоли: stdout/stderr равны None. Без окна пользователь
+    # не увидел бы причину, почему программа не открылась.
+    if sys.stdout is None or sys.stderr is None:
+        _gui_message(message)
+    return 1
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -912,13 +956,13 @@ def main() -> int:
 
     missing = [name for name in ("yt-dlp", "ffmpeg") if not shutil.which(name)]
     if missing:
-        print("Не найдены: " + ", ".join(missing))
-        print("Установите: winget install yt-dlp.yt-dlp yt-dlp.FFmpeg")
-        return 1
+        return _fatal(
+            "Не найдены: " + ", ".join(missing) + "\n\n"
+            "Установите: winget install yt-dlp.yt-dlp yt-dlp.FFmpeg"
+        )
 
     if not UI_FILE.exists():
-        print(f"Не найден файл интерфейса: {UI_FILE}")
-        return 1
+        return _fatal(f"Не найден файл интерфейса: {UI_FILE}")
 
     httpd, port, already = _bind_server()
     url = f"http://{HOST}:{port}/"
@@ -927,8 +971,7 @@ def main() -> int:
         webbrowser.open(url)
         return 0
     if httpd is None:
-        print("Не удалось найти свободный порт для запуска.")
-        return 1
+        return _fatal("Не удалось найти свободный порт для запуска.")
 
     manager = Manager()
     Handler.manager = manager
@@ -958,4 +1001,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception:
+        import traceback
+
+        raise SystemExit(_fatal("Непредвиденная ошибка при запуске:\n\n" + traceback.format_exc()))

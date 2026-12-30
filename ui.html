@@ -79,6 +79,8 @@
     background: var(--accent-soft); padding: 6px 11px; border-radius: 999px;
   }
   .offline.show { display: inline-flex; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .header-right .offline { margin-left: 0; }
 
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
@@ -265,7 +267,11 @@
       <h1>YouTube Загрузчик</h1>
       <div class="subtitle">Видео и музыка с YouTube — несколько ссылок сразу</div>
     </div>
-    <div class="offline" id="offline">Нет связи с программой</div>
+    <div class="header-right">
+      <div class="offline" id="offline">Нет связи с программой</div>
+      <button class="btn sm btn-ghost" id="shutdownBtn" type="button" data-action="shutdown"
+        title="Остановить программу. Активные загрузки прервутся — при следующем запуске их можно будет продолжить.">Завершить работу</button>
+    </div>
   </header>
 
   <section class="card">
@@ -378,6 +384,7 @@ const cards = new Map();
 let parallelInit = false;
 let refreshing = false;
 let hintTimer = 0;
+let serverStopped = false;
 
 /* ---------- форматирование ---------- */
 
@@ -559,6 +566,8 @@ function renderJobs(jobs) {
 }
 
 function applyState(s) {
+  if (serverStopped) return;
+  $("offline").textContent = "Нет связи с программой";
   $("offline").classList.remove("show");
   if (!parallelInit) {
     parallelSel.value = String(s.parallel || 10);
@@ -587,7 +596,7 @@ function applyState(s) {
 }
 
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing || serverStopped) return;
   refreshing = true;
   try {
     const res = await fetch("/api/state", { cache: "no-store" });
@@ -636,7 +645,7 @@ async function submitAdd() {
     showHint(parts.join(" · "), "ok");
     await refresh();
   } catch (err) {
-    showHint("Нет связи с программой. Проверьте, что окно консоли не закрыто.", "err");
+    showHint("Нет связи с программой. Запустите её снова ярлыком «YouTube Downloader».", "err");
     $("offline").classList.add("show");
   } finally {
     btn.disabled = false;
@@ -673,11 +682,24 @@ document.addEventListener("click", async (e) => {
   if (action === "restart" && id) {
     if (!confirm("Начать загрузку заново? Текущий прогресс этой задачи будет сброшен.")) return;
   }
+  if (action === "shutdown") {
+    if (!confirm("Завершить работу программы?\n\nАктивные загрузки будут приостановлены — при следующем запуске их можно будет продолжить.")) return;
+  }
   btn.disabled = true;
   try {
     const { ok, data } = await postJson("/api/" + action, { id });
     if (action === "open_folder") {
       if (!ok) toast(data.error || "Не удалось открыть папку", true);
+    } else if (action === "shutdown") {
+      if (ok) {
+        serverStopped = true;
+        $("offline").textContent = "Программа остановлена — окно можно закрыть";
+        $("offline").classList.add("show");
+        btn.hidden = true;
+        toast("Программа остановлена");
+      } else {
+        toast("Не удалось завершить программу", true);
+      }
     } else if (ok && data && data.jobs) {
       applyState(data);
     } else {
